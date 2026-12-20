@@ -1,4 +1,5 @@
 (()=>{'use strict';
+window.METRO_EXPLORE_VERSION='20261220-empty-v2';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:0}),money=n=>'NT$ '+num(n);
 let net,travel,engine,status,odData,backtest,stationRecords=[],refreshToken=0,step=0,results=[],selected=null,mode='match',zoom=1,pan={x:0,y:0},currentPage='wizard',toastTimer;let saved=[];
 try{saved=JSON.parse(localStorage.getItem('metro-journeys-v2')||'[]');if(!Array.isArray(saved))saved=[]}catch{}
@@ -58,6 +59,38 @@ function updateTimeModeUI(){$('departureTimeMode').setAttribute('aria-pressed',S
 function weekdayText(date){const p=date.split('-').map(Number);const d=new Date(Date.UTC(p[0],p[1]-1,p[2]));return ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getUTCDay()];}
 function arrivalFor(station,departureTime){const r=engine.route(p.origin,station);return r?engine.addDateMinutes(p.travelDate,departureTime,r.minutes):null;}
 function shiftISODate(date,days){const [y,m,d]=String(date).split('-').map(Number);const x=new Date(Date.UTC(y,m-1,d+days));return x.toISOString().slice(0,10);}
+
+// Empty-state copy: only shown when there are no matching recommendations.
+function renderEmptyRecommendation() {
+  const lowBudget = Number(p.budget) <= 300;
+  const longStay = Number(p.duration) >= 480;
+  let emoji = '🤔';
+  let title = '你的要求，台北暫時做不到。';
+  let message = '我們找遍了五條捷運線，還是找不到符合條件的行程。';
+  let button = '給台北一次機會';
+  if (Number(p.budget) <= 400 && longStay) {
+    emoji = '🥲';
+    title = '預算很骨感，行程很豐滿。';
+    message = '想用一杯咖啡的錢在台北玩一整天？我們是推薦系統，不是許願池。';
+    button = '面對現實，修改條件';
+  } else if (lowBudget) {
+    emoji = '💸';
+    title = '你確定你要逛的是台北？';
+    message = '這個預算，捷運願意載你，台北不一定願意招待你。';
+    button = '重新考慮預算';
+  } else if (longStay) {
+    emoji = '🕰️';
+    title = '你是去旅遊，還是去定居？';
+    message = '這麼長的停留時間，我們差點幫你找房仲了。';
+    button = '調整停留時間';
+  }
+  return `<div class="empty sarcasm-card" role="status" style="text-align:center;padding:26px 16px;background:#f2f5ef;border-radius:16px;overflow-wrap:anywhere;">
+    <div aria-hidden="true" style="font-size:44px;line-height:1.2;margin-bottom:14px;">${esc(emoji)}</div>
+    <h3 style="font-size:20px;color:#173e36;line-height:1.5;margin:0 0 10px;">${esc(title)}</h3>
+    <p style="font-size:14px;color:#526b61;line-height:1.8;margin:0 0 18px;">${esc(message)}</p>
+    <button type="button" id="emptyEditBtn" class="secondary" style="width:100%;white-space:normal;">${esc(button)}</button>
+  </div>`;
+}
 async function refresh(){
  if(!net||!travel)return;
  const token=++refreshToken,prior=selected;
@@ -92,7 +125,8 @@ async function refresh(){
  }else{
    $('dataNotice').innerHTML='<strong>雲端資料庫已連線，但目前沒有可用的歷史 OD profile。</strong> 請確認官方資料首次匯入工作已完成。';
  }
- $('recommendList').innerHTML=results.length?results.map((r,i)=>`<button class="rec-card" data-rec="${esc(r.station)}" aria-pressed="${selected===r.station}"><div class="rec-head"><div><span class="eyebrow">${String(i+1).padStart(2,'0')} / ${esc(r.area)}</span><br><strong>${esc(r.station)}</strong></div><span class="score">${r.score}<small>/100</small></span></div><p>${esc(r.title)}</p><div class="rec-meta"><span class="tag">${r.route.minutes} 分鐘估</span><span class="tag">抵達 ${r.arrival.time}</span><span class="tag ${r.crowd.level}"><i class="dot ${r.crowd.level}"></i>${r.crowd.label}</span></div></button>`).join(''):'<div class="empty">沒有完全符合的方案。請增加預算、延長停留或調整活動類型。</div>';
+ $('recommendList').innerHTML=results.length?results.map((r,i)=>`<button class="rec-card" data-rec="${esc(r.station)}" aria-pressed="${selected===r.station}"><div class="rec-head"><div><span class="eyebrow">${String(i+1).padStart(2,'0')} / ${esc(r.area)}</span><br><strong>${esc(r.station)}</strong></div><span class="score">${r.score}<small>/100</small></span></div><p>${esc(r.title)}</p><div class="rec-meta"><span class="tag">${r.route.minutes} 分鐘估</span><span class="tag">抵達 ${r.arrival.time}</span><span class="tag ${r.crowd.level}"><i class="dot ${r.crowd.level}"></i>${r.crowd.label}</span></div></button>`).join(''):renderEmptyRecommendation();
+ const emptyEditBtn=$('emptyEditBtn');if(emptyEditBtn)emptyEditBtn.onclick=()=>$('editBtn').click();
  document.querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>choose(b.dataset.rec));updateArrivalPreview();renderTimeOptions();drawMap();renderDetail();
 }
 function choose(id){selected=id;document.querySelectorAll('[data-rec]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rec===id)));updateArrivalPreview();drawMap();renderDetail();}
