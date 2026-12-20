@@ -212,3 +212,33 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.sarcasm-card {
+    text-align: center;
+    padding: 32px 18px;
+    border-radius: 16px;
+    background: #f2f5ef;
+}
+
+.sarcasm-emoji {
+    font-size: 48px;
+    margin-bottom: 18px;
+}
+
+.sarcasm-card h3 {
+    color: #173e36;
+    font-size: 21px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+
+.sarcasm-card p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #73867d;
+    margin-bottom: 24px;
+}
+
+.sarcasm-card button {
+    width: 100%;
+    cursor: pointer;
+}
